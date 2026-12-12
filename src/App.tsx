@@ -24,6 +24,7 @@ import { OrderConfirmationPage } from './pages/OrderConfirmationPage';
 import { CustomerDashboard } from './pages/CustomerDashboard';
 import { EmployeeDashboard } from './pages/EmployeeDashboard';
 import { AdminDashboard } from './pages/AdminDashboard';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 
 const SECTION_IDS = ['home', 'about', 'menu', 'gallery', 'reviews', 'contact'];
 
@@ -204,6 +205,7 @@ export function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </BrowserRouter>
+          <SpeedInsights />
         </CafeDataProvider>
       </AuthProvider>
     </MotionConfig>
