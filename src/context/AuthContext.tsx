@@ -6,7 +6,13 @@ import React, {
   useState,
 } from 'react';
 import { Session, User } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import {
+  clearRecoveryStorage,
+  getRecoveryStorageState,
+  hasRecoveryAmr,
+  markRecoveryActive,
+  supabase,
+} from '../lib/supabase';
 import { AppRole, EmployeeRecord, ProfileRecord } from '../types/cafe';
 
 interface AuthState {
@@ -15,6 +21,7 @@ interface AuthState {
   profile: ProfileRecord | null;
   role: AppRole | null;
   isActive: boolean;
+  isRecoverySession: boolean;
   employeeRecord: EmployeeRecord | null;
   loading: boolean;
 }
@@ -44,6 +51,8 @@ interface AuthContextValue extends AuthState {
   signInWithGoogle: () => Promise<{ error: string | null }>;
   sendPasswordReset: (email: string) => Promise<{ error: string | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>;
+  activateRecoverySession: () => void;
+  clearRecoverySession: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -58,6 +67,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     profile: null,
     role: null,
     isActive: false,
+    isRecoverySession: false,
     employeeRecord: null,
     loading: true,
   });
@@ -104,18 +114,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const syncFromSession = useCallback(
-    async (session: Session | null) => {
+    async (session: Session | null, authEvent?: string) => {
       if (!session?.user) {
+        if (authEvent === 'SIGNED_OUT') {
+          clearRecoveryStorage();
+        }
         setState({
           user: null,
           session: null,
           profile: null,
           role: null,
           isActive: false,
+          isRecoverySession: false,
           employeeRecord: null,
           loading: false,
         });
         return { role: null, isActive: false };
+      }
+
+      const storageState = getRecoveryStorageState();
+      const recoveryDetected =
+        authEvent === 'PASSWORD_RECOVERY' ||
+        storageState === 'active' ||
+        storageState === 'pending' ||
+        hasRecoveryAmr(session.access_token);
+
+      if (recoveryDetected) {
+        markRecoveryActive();
       }
 
       const identity = await loadUserIdentity(session.user.id);
@@ -125,6 +150,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         profile: identity.profile,
         role: identity.role,
         isActive: identity.isActive,
+        isRecoverySession: recoveryDetected,
         employeeRecord: identity.employeeRecord,
         loading: false,
       });
@@ -149,9 +175,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (mounted) {
-        syncFromSession(nextSession);
+        syncFromSession(nextSession, event);
       }
     });
 
@@ -165,6 +191,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     email: string,
     password: string
   ): Promise<SignInResult> => {
+    clearRecoveryStorage();
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -185,6 +212,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       profile: identity.profile,
       role: identity.role,
       isActive: identity.isActive,
+      isRecoverySession: false,
       employeeRecord: identity.employeeRecord,
       loading: false,
     });
@@ -282,6 +310,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const signInWithGoogle = async () => {
+    clearRecoveryStorage();
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
     const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
     try {
@@ -325,7 +354,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     return { error: error?.message ?? null };
   };
 
+  const activateRecoverySession = useCallback(() => {
+    markRecoveryActive();
+    setState((prev) => ({ ...prev, isRecoverySession: true }));
+  }, []);
+
+  const clearRecoverySession = useCallback(() => {
+    clearRecoveryStorage();
+    setState((prev) => ({ ...prev, isRecoverySession: false }));
+  }, []);
+
   const signOut = async () => {
+    clearRecoveryStorage();
     await supabase.auth.signOut();
     setState({
       user: null,
@@ -333,6 +373,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       profile: null,
       role: null,
       isActive: false,
+      isRecoverySession: false,
       employeeRecord: null,
       loading: false,
     });
@@ -349,6 +390,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         signInWithGoogle,
         sendPasswordReset,
         updatePassword,
+        activateRecoverySession,
+        clearRecoverySession,
         signOut,
       }}
     >

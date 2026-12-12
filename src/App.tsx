@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { MotionConfig, AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2 } from 'lucide-react';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { initialAuthSnapshot } from './lib/supabase';
 import { CafeDataProvider, useCafeData } from './context/CafeDataContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Navbar } from './components/Navbar';
@@ -127,12 +135,41 @@ function CafeStorefrontPage() {
   );
 }
 
+function RecoveryRedirectGuard() {
+  const { isRecoverySession } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const handledInitialSnapshot = useRef(false);
+
+  useEffect(() => {
+    if (location.pathname === '/reset-password') return;
+
+    if (!handledInitialSnapshot.current) {
+      handledInitialSnapshot.current = true;
+      if (
+        initialAuthSnapshot.isRecoveryUrl ||
+        initialAuthSnapshot.isRecoveryErrorUrl
+      ) {
+        navigate('/reset-password' + location.search, { replace: true });
+        return;
+      }
+    }
+
+    if (isRecoverySession && location.pathname === '/') {
+      navigate('/reset-password', { replace: true });
+    }
+  }, [isRecoverySession, location.pathname, location.search, navigate]);
+
+  return null;
+}
+
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <AuthProvider>
         <CafeDataProvider>
           <BrowserRouter>
+            <RecoveryRedirectGuard />
             <Routes>
               <Route path="/" element={<CafeStorefrontPage />} />
 

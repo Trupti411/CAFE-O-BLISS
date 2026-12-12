@@ -9,17 +9,23 @@ import {
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
+  Eye,
+  EyeOff,
+  Loader2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getDashboardPathForRole } from '../components/ProtectedRoute';
 
 type AuthMode = 'signin' | 'signup' | 'forgot';
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export const CustomerAuthPage: React.FC = () => {
   const {
     user,
     role,
     isActive,
+    isRecoverySession,
     signInWithEmail,
     signUpCustomer,
     signInWithGoogle,
@@ -33,9 +39,13 @@ export const CustomerAuthPage: React.FC = () => {
   } | null;
   const fromPath = locationState?.from;
 
-  const [mode, setMode] = useState<AuthMode>('signin');
+  const [mode, setMode] = useState<AuthMode>(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('mode') === 'forgot' ? 'forgot' : 'signin';
+  });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -47,6 +57,11 @@ export const CustomerAuthPage: React.FC = () => {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
+    if (params.get('mode') === 'forgot') {
+      setMode('forgot');
+      setErrorMsg(null);
+      setSuccessMsg(null);
+    }
     const errDesc =
       params.get('error_description') || params.get('error') || null;
     if (errDesc) {
@@ -55,14 +70,14 @@ export const CustomerAuthPage: React.FC = () => {
   }, [location.search]);
 
   useEffect(() => {
-    if (user && role && isActive) {
+    if (user && role && isActive && !isRecoverySession) {
       if (role === 'customer') {
         navigate(fromPath === '/checkout' ? '/checkout' : '/', { replace: true });
       } else {
         navigate(getDashboardPathForRole(role), { replace: true });
       }
     }
-  }, [user, role, isActive, fromPath, navigate]);
+  }, [user, role, isActive, isRecoverySession, fromPath, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,13 +120,24 @@ export const CustomerAuthPage: React.FC = () => {
           navigate(fromPath === '/checkout' ? '/checkout' : '/', { replace: true });
         }
       } else {
-        const res = await sendPasswordReset(email);
+        const trimmedEmail = email.trim();
+        if (!EMAIL_PATTERN.test(trimmedEmail)) {
+          setErrorMsg('Please enter a valid registered email address.');
+          return;
+        }
+        const res = await sendPasswordReset(trimmedEmail);
         if (res.error) {
-          setErrorMsg(res.error);
+          if (/rate limit|too many/i.test(res.error)) {
+            setErrorMsg(
+              'Too many password reset requests were sent recently. Please wait a minute and try again.'
+            );
+          } else {
+            setErrorMsg(res.error);
+          }
           return;
         }
         setSuccessMsg(
-          'Password reset instructions have been sent to your email.'
+          'If an account exists with this email, a password reset link has been sent.'
         );
       }
     } finally {
@@ -157,10 +183,12 @@ export const CustomerAuthPage: React.FC = () => {
                   ? 'Welcome Back'
                   : mode === 'signup'
                     ? 'Join CAFE O’BLISS'
-                    : 'Reset Password'}
+                    : 'Forgot Password'}
               </h1>
               <p className="font-accent italic text-sm text-[#B77945]">
-                Order faster, reserve tables & track your bliss
+                {mode === 'forgot'
+                  ? 'Enter your registered email address to receive a reset link'
+                  : 'Order faster, reserve tables & track your bliss'}
               </p>
             </div>
           </div>
@@ -253,7 +281,7 @@ export const CustomerAuthPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-medium text-[#5C3A2E] mb-1.5">
-                Email Address *
+                {mode === 'forgot' ? 'Registered Email Address *' : 'Email Address *'}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-[#B77945] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -280,6 +308,7 @@ export const CustomerAuthPage: React.FC = () => {
                       onClick={() => {
                         setMode('forgot');
                         setErrorMsg(null);
+                        setSuccessMsg(null);
                       }}
                       className="text-xs text-[#B77945] hover:underline cursor-pointer"
                     >
@@ -290,13 +319,25 @@ export const CustomerAuthPage: React.FC = () => {
                 <div className="relative">
                   <Lock className="w-4 h-4 text-[#B77945] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#FFF7EB]/60 border border-[#EADCC8] text-sm text-[#302019] focus:outline-none focus:border-[#B77945]"
+                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FFF7EB]/60 border border-[#EADCC8] text-sm text-[#302019] focus:outline-none focus:border-[#B77945]"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5C3A2E]/70 hover:text-[#302019] cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
                 </div>
               </div>
             )}
@@ -304,21 +345,32 @@ export const CustomerAuthPage: React.FC = () => {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 rounded-full bg-[#5C3A2E] hover:bg-[#302019] disabled:opacity-60 text-[#FFF7EB] font-medium text-sm transition-colors cursor-pointer"
+              className="w-full py-3 rounded-full bg-[#5C3A2E] hover:bg-[#302019] disabled:opacity-60 text-[#FFF7EB] font-medium text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
             >
-              {submitting
-                ? 'Please wait…'
-                : mode === 'signin'
-                  ? 'Sign In'
-                  : mode === 'signup'
-                    ? 'Create Customer Account'
-                    : 'Send Reset Link'}
+              {submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>
+                    {mode === 'forgot' ? 'Sending Reset Link…' : 'Please wait…'}
+                  </span>
+                </>
+              ) : mode === 'signin' ? (
+                'Sign In'
+              ) : mode === 'signup' ? (
+                'Create Customer Account'
+              ) : (
+                'Send Reset Link'
+              )}
             </button>
 
             {mode === 'forgot' && (
               <button
                 type="button"
-                onClick={() => setMode('signin')}
+                onClick={() => {
+                  setMode('signin');
+                  setErrorMsg(null);
+                  setSuccessMsg(null);
+                }}
                 className="w-full py-2 text-xs font-medium text-[#5C3A2E] hover:text-[#302019] cursor-pointer"
               >
                 Back to Sign In

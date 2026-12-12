@@ -21,6 +21,7 @@ export const EmployeeLoginPage: React.FC = () => {
     user,
     role,
     isActive,
+    isRecoverySession,
     signInWithEmail,
     signUpEmployee,
     sendPasswordReset,
@@ -39,10 +40,15 @@ export const EmployeeLoginPage: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (user && isActive && (role === 'employee' || role === 'admin')) {
+    if (
+      user &&
+      isActive &&
+      !isRecoverySession &&
+      (role === 'employee' || role === 'admin')
+    ) {
       navigate('/employee/dashboard', { replace: true });
     }
-  }, [user, role, isActive, navigate]);
+  }, [user, role, isActive, isRecoverySession, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,13 +99,18 @@ export const EmployeeLoginPage: React.FC = () => {
         }
         navigate('/employee/dashboard', { replace: true });
       } else {
-        const res = await sendPasswordReset(email);
+        const trimmedEmail = email.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+          setErrorMsg('Please enter a valid registered email address.');
+          return;
+        }
+        const res = await sendPasswordReset(trimmedEmail);
         if (res.error) {
           setErrorMsg(res.error);
           return;
         }
         setSuccessMsg(
-          'Password reset instructions have been sent to your staff email.'
+          'If an account exists with this email, a password reset link has been sent.'
         );
       }
     } finally {

@@ -23,11 +23,17 @@ Current live check (`GET /auth/v1/settings`) shows `external.google: false`.
 2. Toggle **Enable Sign in with Google** to **ON**.
 3. Paste your Google **Client ID** and **Client Secret**, then click **Save**.
 4. Open **Authentication → URL Configuration**:
-   - Set **Site URL** to your live origin (e.g., `http://localhost:4173` during local testing, or your production domain).
-   - Add **Redirect URLs**:
-     - `http://localhost:4173/auth/callback`
+   - Set **Site URL** to your primary live domain: `https://cafe-obliss-six.vercel.app` (or `https://cafe-obliss-tulip-69c0.vercel.app`).
+   - Add **Redirect URLs** (so Supabase sends users straight to `/reset-password` and `/auth/callback` instead of falling back to `/`):
+     - `https://cafe-obliss-six.vercel.app/reset-password`
+     - `https://cafe-obliss-six.vercel.app/auth/callback`
+     - `https://cafe-obliss-tulip-69c0.vercel.app/reset-password`
+     - `https://cafe-obliss-tulip-69c0.vercel.app/auth/callback`
+     - `https://cafe-obliss-*.vercel.app/**`
      - `http://localhost:4173/reset-password`
-     - (plus your production `/auth/callback` and `/reset-password` URLs).
+     - `http://localhost:4173/auth/callback`
+     - `http://localhost:5173/reset-password`
+     - `http://localhost:5173/auth/callback`
 
 ---
 
