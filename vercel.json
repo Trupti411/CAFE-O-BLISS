@@ -5,6 +5,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/images/:path*",
+      "destination": "https://zxnscdcfbyvbpnljdggy.supabase.co/storage/v1/object/public/menu-images/site/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
