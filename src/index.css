@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+@theme {
+  --color-espresso: #302019;
+  --color-coffee: #5C3A2E;
+  --color-caramel: #B77945;
+  --color-cream: #FFF7EB;
+  --color-beige: #EADCC8;
+  --color-sage: #78866B;
+
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "Poppins", system-ui, -apple-system, sans-serif;
+  --font-accent: "Cormorant Garamond", Georgia, serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #FFF7EB;
+    color: #302019;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Custom editorial scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FFF7EB;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #B77945;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #5C3A2E;
+}
+
+/* Subtle paper grain & steam keyframes */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(2deg);
+  }
+}
+
+@keyframes steamRise {
+  0% {
+    transform: translateY(4px) scaleX(0.95);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(-14px) scaleX(1.08);
+    opacity: 0;
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+.animate-steam-1 {
+  animation: steamRise 2.8s ease-in-out infinite;
+}
+
+.animate-steam-2 {
+  animation: steamRise 2.8s ease-in-out 0.9s infinite;
+}
+
+.animate-steam-3 {
+  animation: steamRise 2.8s ease-in-out 1.7s infinite;
+}
+
+.font-display {
+  font-family: "Playfair Display", Georgia, serif;
+}
+
+.font-accent {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.font-sans {
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
+}
